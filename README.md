@@ -184,6 +184,18 @@ With an embedded approach, that same rename would require an `UPDATE books SET g
 
 ---
 
+## Relational vs. Document Database Modeling
+
+One key difference between Prisma's relational approach and a document database (like MongoDB) is how related data is stored and retrieved.
+
+In a relational database with Prisma, a `Review` is a separate table that holds a `bookId` and a `userId` as foreign keys. To read a book with its reviews you write an explicit `include: { reviews: true }` in Prisma, which translates to a SQL `JOIN`. The data lives in separate, normalized tables and referential integrity is enforced at the database level — PostgreSQL will reject a review that points to a non-existent book.
+
+In a document database you would typically **embed** the reviews array directly inside the book document: `{ title: "Dune", reviews: [{ rating: 5, comment: "..." }] }`. This makes reading a book with its reviews a single document fetch with no join. However, if you need to query across all reviews (e.g., "find all 1-star reviews") you must scan every book document, and there is no built-in constraint preventing a review from referencing a deleted book.
+
+The relational model is better when data is shared, queried independently, and consistency matters. The document model is better when data is always accessed together and schema flexibility is a priority.
+
+---
+
 ## Project Structure
 
 ```
@@ -197,9 +209,11 @@ library-management-system/
     ├── package.json
     ├── tsconfig.json
     ├── prisma/
-    │   ├── schema.prisma     # Database schema: Role enum, User, Genre, Book models
+    │   ├── schema.prisma     # Role enum, User, Genre, Book, Review models
     │   ├── seed.ts           # Idempotent seed script (5 genres, 16 books)
-    │   └── migrations/       # Created by `prisma migrate dev` — commit these
+    │   └── migrations/
+    │       ├── 20261130190354_init/           # Initial tables: users, genres, books
+    │       └── 20261130190645_add_review_model/ # reviews table (stretch requirement)
     └── src/
         ├── main.ts           # Application entry point
         ├── app.module.ts     # Root NestJS module

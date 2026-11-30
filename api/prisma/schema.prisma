@@ -35,6 +35,9 @@ model User {
 
   @@index([email])
   @@map("users")
+
+  // Reverse relation to Review (one User can write many Reviews).
+  reviews Review[]
 }
 
 /// A genre (category) that groups related books together.
@@ -72,4 +75,30 @@ model Book {
   @@index([genreId])
   @@index([author])
   @@map("books")
+
+  // Reverse relation to Review (one Book can have many Reviews).
+  reviews Review[]
+}
+
+/// A reader review left for a specific book by a specific user.
+/// Each Review belongs to one Book and one User.
+model Review {
+  id        Int      @id @default(autoincrement())
+  rating    Int      // 1–5 star rating
+  comment   String?  // Optional free-text review body
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Foreign key to the book being reviewed.
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id])
+
+  // Foreign key to the user who wrote the review.
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  @@index([bookId])
+  @@index([userId])
+  @@map("reviews")
 }
