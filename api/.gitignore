@@ -1,0 +1,28 @@
+# ── Environment & secrets ───────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Dependencies ─────────────────────────────────────────────────────────────
+node_modules/
+
+# ── Build output ─────────────────────────────────────────────────────────────
+dist/
+build/
+*.tsbuildinfo
+
+# ── Coverage / logs ──────────────────────────────────────────────────────────
+coverage/
+logs/
+*.log
+npm-debug.log*
+
+# ── Prisma generated files (client is regenerated from schema) ───────────────
+# NOTE: migrations directory (api/prisma/migrations) IS committed.
+# Only generated client output would go here, which by default lives in node_modules.
+
+# ── OS / editor noise ────────────────────────────────────────────────────────
+.DS_Store
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,209 @@
+# Library Management System
+
+A university assignment project that implements the **backend data layer** for a library management system.
+
+Built with **NestJS**, **TypeScript**, **PostgreSQL**, and **Prisma ORM**.
+
+---
+
+## Project Overview
+
+This project demonstrates:
+- Database schema design with PostgreSQL and Prisma ORM.
+- A clean NestJS application structure following best practices.
+- One-to-many relationships between database models (`Genre` → `Book`).
+- An idempotent seed script that populates the database with realistic data.
+- Proper separation of concerns through NestJS modules and dependency injection.
+
+The focus is entirely on the **data layer** — schema design, migrations, seeding, and the Prisma service integration with NestJS.
+
+---
+
+## Technology Stack
+
+| Layer        | Technology                  |
+|--------------|-----------------------------|
+| Runtime      | Node.js 24 LTS              |
+| Framework    | NestJS 11                   |
+| Language     | TypeScript 5                |
+| Database     | PostgreSQL                  |
+| ORM          | Prisma 6                    |
+| Package mgr  | npm                         |
+
+---
+
+## Prerequisites
+
+- **Node.js 24 LTS** — [https://nodejs.org](https://nodejs.org)
+- **npm 10+** (bundled with Node.js 24)
+- **A PostgreSQL database** — local (e.g., Postgres.app, Docker) or hosted (e.g., Neon, Supabase, Railway)
+
+---
+
+## Installation
+
+```bash
+# 1. Clone the repository (or open the project folder)
+cd library-management-system
+
+# 2. Install dependencies
+cd api
+npm install
+
+# 3. Generate the Prisma Client
+npx prisma generate
+```
+
+---
+
+## Environment Configuration
+
+Prisma reads the database connection string from the `DATABASE_URL` environment variable.
+
+```bash
+# Inside api/
+cp .env.example .env
+```
+
+Open `api/.env` and replace the placeholder with your real PostgreSQL connection string:
+
+```env
+DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/DATABASE_NAME?schema=public"
+```
+
+> **Never commit `api/.env` to Git.** It is already listed in `.gitignore`.
+
+### Example values
+
+| Placeholder     | Example value           |
+|-----------------|-------------------------|
+| `USER`          | `postgres`              |
+| `PASSWORD`      | `mysecretpassword`      |
+| `HOST`          | `localhost`             |
+| `DATABASE_NAME` | `library_db`            |
+
+For hosted providers, the full URL is usually provided on their dashboard (Neon, Supabase, Railway, etc.).
+
+---
+
+## Migration Instructions
+
+After setting `DATABASE_URL` in `api/.env`:
+
+```bash
+# From api/
+npx prisma migrate dev --name init
+```
+
+This command will:
+1. Connect to your PostgreSQL database.
+2. Create the `users`, `genres`, and `books` tables.
+3. Record the migration in `prisma/migrations/`.
+4. Regenerate the Prisma Client.
+
+For production / CI environments use:
+
+```bash
+npx prisma migrate deploy
+```
+
+---
+
+## Seed Instructions
+
+After the migration has been applied:
+
+```bash
+# From api/
+npx prisma db seed
+```
+
+The seed script will:
+- Upsert **5 genres** (Science Fiction, Classic Literature, Biography & Memoir, History, Fantasy).
+- Upsert **16 books** distributed across those genres.
+- Print a summary of the total genre and book counts.
+
+The script is **idempotent** — running it multiple times will not create duplicate rows.
+
+---
+
+## Verifying the Database Data
+
+After seeding, you can inspect the data with Prisma Studio:
+
+```bash
+# From api/
+npx prisma studio
+```
+
+Or query directly with psql:
+
+```sql
+-- Count genres
+SELECT COUNT(*) FROM genres;
+
+-- Count books
+SELECT COUNT(*) FROM books;
+
+-- List all books with their genre
+SELECT b.title, b.author, g.name AS genre
+FROM books b
+JOIN genres g ON b."genreId" = g.id
+ORDER BY g.name, b.title;
+```
+
+---
+
+## Schema Decisions
+
+### Why does `Book` reference `Genre` with a foreign key and Prisma relation instead of embedding genre information inside every book record?
+
+#### Data Normalization
+
+Storing genre information in a separate `Genre` table and linking to it from `Book` via a `genreId` foreign key follows **Third Normal Form (3NF)** database normalization. Each piece of information is stored exactly once, in the table that owns it. The book table stores facts about books; the genre table stores facts about genres. This separation eliminates redundancy.
+
+If genre were embedded directly into every book record (e.g., a `genreName VARCHAR` column), the same string `"Science Fiction"` would appear in dozens of rows. That is unnecessary duplication that wastes storage and, more importantly, creates opportunities for inconsistency.
+
+#### Avoiding Duplicated Genre Information
+
+With the relational approach, adding a new genre or listing all genres requires touching a single table with a small number of rows. With embedding, every query that needs genre metadata must scan every book row. As the library grows to thousands of books, this becomes increasingly inefficient.
+
+There is also the practical problem of typos and variation: `"Sci-Fi"`, `"SciFi"`, and `"Science Fiction"` would be treated as three different genres if stored as free text in each book. A foreign key to a controlled `Genre` table makes it impossible to introduce such inconsistency.
+
+#### Referential Integrity
+
+The `genreId` foreign key enforces a database-level guarantee: **a book cannot be assigned to a genre that does not exist**. PostgreSQL will reject any `INSERT` or `UPDATE` that would leave a book pointing to a non-existent genre ID.
+
+This means application bugs — like forgetting to create a genre before inserting a book — are caught at the database level rather than producing silent bad data. The integrity constraint is always enforced, regardless of which application, script, or database client is writing the data.
+
+#### Updating Genre Information Consistently
+
+If the name of a genre needs to change (e.g., renaming `"Sci-Fi"` to `"Science Fiction"`), only **one row** in the `Genre` table needs to be updated. Every book that belongs to that genre immediately reflects the new name because they store only the foreign key, not the name itself.
+
+With an embedded approach, that same rename would require an `UPDATE books SET genreName = 'Science Fiction' WHERE genreName = 'Sci-Fi'` that touches potentially thousands of rows, with the risk of missing some if the original values were inconsistently entered.
+
+---
+
+## Project Structure
+
+```
+library-management-system/
+├── .gitignore
+├── README.md
+└── api/
+    ├── .env.example          # Safe placeholder — copy to .env and fill in credentials
+    ├── .gitignore
+    ├── nest-cli.json
+    ├── package.json
+    ├── tsconfig.json
+    ├── prisma/
+    │   ├── schema.prisma     # Database schema: Role enum, User, Genre, Book models
+    │   ├── seed.ts           # Idempotent seed script (5 genres, 16 books)
+    │   └── migrations/       # Created by `prisma migrate dev` — commit these
+    └── src/
+        ├── main.ts           # Application entry point
+        ├── app.module.ts     # Root NestJS module
+        └── prisma/
+            ├── prisma.module.ts   # @Global() NestJS module wrapping PrismaService
+            └── prisma.service.ts  # Extends PrismaClient, implements OnModuleInit/Destroy
+```

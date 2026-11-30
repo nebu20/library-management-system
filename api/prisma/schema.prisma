@@ -1,0 +1,75 @@
+// This is your Prisma schema file.
+// Learn more about it at: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+/// Roles that a registered user can hold in the library system.
+enum Role {
+  PATRON    // A regular library member who can borrow books.
+  LIBRARIAN // A staff member who can manage books and members.
+}
+
+// ---------------------------------------------------------------------------
+// Models
+// ---------------------------------------------------------------------------
+
+/// A registered user of the library.
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String
+  role      Role     @default(PATRON)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([email])
+  @@map("users")
+}
+
+/// A genre (category) that groups related books together.
+/// One Genre can have many Books; each Book belongs to exactly one Genre.
+model Genre {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // One-to-many relationship: a Genre has many Books.
+  books Book[]
+
+  @@map("genres")
+}
+
+/// A physical or digital book held by the library.
+/// Each Book belongs to exactly one Genre via the genreId foreign key.
+model Book {
+  id          Int      @id @default(autoincrement())
+  title       String
+  author      String
+  isbn        String?  @unique
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Foreign key column — Prisma stores the actual integer value here.
+  genreId Int
+
+  // Relation field — Prisma uses this to navigate between Book and Genre.
+  // This does NOT create an extra column; it is managed by the foreign key above.
+  genre Genre @relation(fields: [genreId], references: [id])
+
+  @@index([genreId])
+  @@index([author])
+  @@map("books")
+}
