@@ -219,6 +219,48 @@ Seeded by `npx prisma db seed` (local demo credentials only):
 
 ---
 
+## Reading List, Authentication & Space Booking (Assignment 4)
+
+Extends the frontend with a personal reading list, patron authentication, and space booking, backed by new `Space` and `Booking` models in the database.
+
+### New backend endpoints
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/spaces` | Public | Bookable spaces with booking counts |
+| POST | `/bookings` | Any authenticated user | Reserve a space (validated: future, ordered, non-overlapping) |
+| GET | `/bookings/mine` | Any authenticated user | The caller's own bookings |
+
+Server-side rules on `POST /bookings`: space must exist, `startAt < endAt`, both in the future, and the interval must not overlap any existing booking for the same space.
+
+### New frontend routes
+
+| Route | Access | Description |
+|---|---|---|
+| `/login` | Public | Sign in (JWT stored via `AuthContext`) |
+| `/register` | Public | Create a PATRON account, auto-login afterwards |
+| `/reading-list` | Public (local) | View/remove/clear the localStorage reading list |
+| `/book-spaces` | Protected | Space booking form (requires sign-in) |
+| `/users/profile` | Protected | Authenticated user's profile |
+
+### Frontend architecture additions
+
+- **`ReadingListContext`** — `useReducer` (ADD_BOOK / REMOVE_BOOK / CLEAR_LIST), localStorage persistence with safe restore, duplicate prevention by book id.
+- **`AuthContext`** — JWT + safe user in localStorage, `saveSession` / `logout`, `isAuthenticated`.
+- **`Navbar`** — reading-list badge (live count), auth links, logout.
+- **`ProtectedRoute`** — redirects to `/login` and preserves the requested path for post-login redirect.
+
+### Stretch goal (guest reading-list merge) — not implemented
+
+The backend has no account-level reading-list storage. To implement the merge, the backend would need a `UserBook`/shelf model (user id, book id, addedAt) plus `GET/PUT /reading-list` endpoints; the client could then merge the local list into the account list on login. Implemented only after that backend support exists.
+
+### Running the Assignment 4 e2e suite
+
+```bash
+# Backend on :4000 and frontend dev server on :5173 must be running
+cd client && npm run test:e2e4   # 29 checks
+```
+
 ## Frontend Catalog (Assignment 3)
 
 A patron-facing catalog built with **Vite + React + React Router**, consuming the Assignment 2 backend API.

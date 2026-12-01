@@ -236,17 +236,40 @@ async function main(): Promise<void> {
     });
   }
 
+  // 2c. Upsert bookable spaces ------------------------------------------
+  console.log('   Upserting 4 bookable spaces…');
+
+  const spaces = [
+    { name: 'Reading Room', capacity: 20, description: 'Quiet hall with armchairs and study desks.' },
+    { name: 'Study Pod A', capacity: 4, description: 'Enclosed pod for focused solo or pair study.' },
+    { name: 'Media Lab', capacity: 10, description: 'Computers with audio/video editing software.' },
+    { name: 'Group Discussion Room', capacity: 8, description: 'Whiteboard and screen for team projects.' },
+  ];
+
+  for (const space of spaces) {
+    await prisma.space.upsert({
+      where: { name: space.name },
+      update: {
+        capacity: space.capacity,
+        description: space.description,
+      },
+      create: space,
+    });
+  }
+
   // 3. Summary --------------------------------------------------------------
-  const [genreCount, bookCount, userCount] = await Promise.all([
+  const [genreCount, bookCount, userCount, spaceCount] = await Promise.all([
     prisma.genre.count(),
     prisma.book.count(),
     prisma.user.count(),
+    prisma.space.count(),
   ]);
 
   console.log('✅  Seed complete.');
   console.log(`   Genres in database : ${genreCount}`);
   console.log(`   Books  in database : ${bookCount}`);
   console.log(`   Users  in database : ${userCount}`);
+  console.log(`   Spaces in database : ${spaceCount}`);
 }
 
 // ---------------------------------------------------------------------------

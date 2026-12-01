@@ -69,3 +69,133 @@ export async function fetchGenres() {
 
   return res.json();
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Authentication
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * POST /auth/login  { email, password }
+ * → { accessToken: string, user: { id, email, name, role, createdAt, updatedAt } }
+ *
+ * 401 → throws with the backend's message ("Invalid email or password.").
+ * 429 → rate-limited (5 attempts/minute).
+ */
+export async function login(email, password) {
+  const res = await fetch(`${API_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Login failed.'));
+  }
+
+  return res.json();
+}
+
+/**
+ * POST /auth/register  { name, email, password }
+ * → SafeUser (no token — the user logs in afterwards).
+ * 409 → email already registered.
+ */
+export async function register(name, email, password) {
+  const res = await fetch(`${API_URL}/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, email, password }),
+  });
+
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Registration failed.'));
+  }
+
+  return res.json();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Spaces & bookings (authenticated where noted)
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** GET /spaces — public. Returns [{ id, name, capacity, description, _count }] */
+export async function fetchSpaces() {
+  const res = await fetch(`${API_URL}/spaces`);
+
+  if (!res.ok) {
+    throw new Error(`Failed to load spaces (HTTP ${res.status}).`);
+  }
+
+  return res.json();
+}
+
+/** POST /bookings — requires a Bearer token. */
+export async function createBooking(token, { spaceId, startAt, endAt }) {
+  const res = await fetch(`${API_URL}/bookings`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ spaceId, startAt, endAt }),
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      await extractErrorMessage(res, 'Booking failed (HTTP ' + res.status + ').'),
+    );
+  }
+
+  return res.json();
+}
+
+/** GET /bookings/mine — requires a Bearer token. */
+export async function fetchMyBookings(token) {
+  const res = await fetch(`${API_URL}/bookings/mine`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to load bookings (HTTP ${res.status}).`);
+  }
+
+  return res.json();
+}
+
+/** GET /users/profile — requires a Bearer token. Returns the safe user. */
+export async function fetchProfile(token) {
+  const res = await fetch(`${API_URL}/users/profile`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      await extractErrorMessage(res, 'Failed to load profile (HTTP ' + res.status + ').'),
+    );
+  }
+
+  return res.json();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * NestJS error bodies are either { message: string } (HTTP exceptions) or
+ * { message: string[] } (ValidationPipe). Flatten both into one message.
+ */
+async function extractErrorMessage(res, fallback) {
+  try {
+    const body = await res.json();
+    if (Array.isArray(body.message)) {
+      return body.message.join(' ');
+    }
+    if (typeof body.message === 'string') {
+      return body.message;
+    }
+  } catch {
+    // body was not JSON — fall through to the fallback.
+  }
+  return fallback;
+}
