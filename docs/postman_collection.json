@@ -1,0 +1,405 @@
+{
+  "info": {
+    "name": "Library Management System API",
+    "description": "Postman collection for Assignment 2 — Library Management System backend API.\n\n## How to use\n\n1. Start the API locally: `cd api && npm run start:dev`\n2. Set the `baseUrl` variable if your port differs (default `http://localhost:3000`).\n3. Run **Auth / Login (Librarian)** — the test script automatically saves the returned token into the `token` variable.\n4. Run **Auth / Login (Patron)** — saves the patron token into `patronToken`.\n5. All protected requests send `Authorization: Bearer {{token}}` automatically.\n\n## Demo accounts (created by `npx prisma db seed`)\n\n- Librarian: `librarian@library.local` / `Librarian#123`\n- Patron: `patron@library.local` / `Patron#123`\n\nThese are throwaway local demo credentials — change or delete them for any real deployment.\n\n## Role rules\n\n- GET endpoints on `/books` and `/genres` are **public**.\n- POST / PATCH / DELETE on `/books` and `/genres` require the **LIBRARIAN** token.\n- `/users/profile` requires any valid token (patron or librarian).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      { "key": "token", "value": "{{token}}", "type": "string" }
+    ]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "token", "value": "" },
+    { "key": "patronToken", "value": "" },
+    { "key": "genreId", "value": "1" },
+    { "key": "bookId", "value": "1" },
+    { "key": "librarianEmail", "value": "librarian@library.local" },
+    { "key": "librarianPassword", "value": "Librarian#123" },
+    { "key": "patronEmail", "value": "patron@library.local" },
+    { "key": "patronPassword", "value": "Patron#123" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register (new PATRON)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"Password#123\"\n}"
+            },
+            "description": "Registers a new user. The role is ALWAYS forced to PATRON — sending a `role` property is rejected. Passwords are hashed with bcrypt before storage. The response contains the safe user (no password hash)."
+          }
+        },
+        {
+          "name": "Login (Librarian) — saves token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) {",
+                  "  pm.collectionVariables.set('token', json.accessToken);",
+                  "  pm.test('Librarian token saved', () => pm.expect(json.accessToken).to.be.a('string'));",
+                  "  pm.test('Role is LIBRARIAN', () => pm.expect(json.user.role).to.eql('LIBRARIAN'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{librarianEmail}}\",\n  \"password\": \"{{librarianPassword}}\"\n}"
+            },
+            "description": "Authenticates the demo librarian and saves the JWT into the `token` collection variable. Rate-limited to 5 attempts/minute."
+          }
+        },
+        {
+          "name": "Login (Patron) — saves patronToken",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json.accessToken) {",
+                  "  pm.collectionVariables.set('patronToken', json.accessToken);",
+                  "  pm.test('Patron token saved', () => pm.expect(json.accessToken).to.be.a('string'));",
+                  "  pm.test('Role is PATRON', () => pm.expect(json.user.role).to.eql('PATRON'));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{patronEmail}}\",\n  \"password\": \"{{patronPassword}}\"\n}"
+            },
+            "description": "Authenticates the demo patron and saves the JWT into `patronToken`. Used to verify that PATRONs cannot write."
+          }
+        },
+        {
+          "name": "Login (invalid credentials)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{librarianEmail}}\",\n  \"password\": \"WrongPassword#1\"\n}"
+            },
+            "description": "Expected response: 401 Unauthorized — same message whether the email or the password is wrong."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Get my profile",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "profile"]
+            },
+            "description": "Returns the authenticated user's own record. Requires any valid JWT (uses the librarian token by default). No password hash is ever returned."
+          }
+        },
+        {
+          "name": "Get my profile (patron token)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{patronToken}}", "type": "string" }]
+            },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/users/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["users", "profile"]
+            },
+            "description": "Same endpoint using the patron token to confirm JWT-driven identity."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Genres",
+      "item": [
+        {
+          "name": "List all genres",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/genres",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres"]
+            },
+            "description": "Public. Returns every genre with its book count."
+          }
+        },
+        {
+          "name": "Get one genre",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/genres/{{genreId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres", "{{genreId}}"]
+            },
+            "description": "Public. 404 if the genre does not exist."
+          }
+        },
+        {
+          "name": "Create genre (LIBRARIAN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/genres",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Poetry\"\n}"
+            },
+            "description": "LIBRARIAN only. 409 if a genre with the same name exists."
+          }
+        },
+        {
+          "name": "Update genre (LIBRARIAN)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/genres/{{genreId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres", "{{genreId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Poetry & Verse\"\n}"
+            },
+            "description": "LIBRARIAN only. All fields optional."
+          }
+        },
+        {
+          "name": "Delete genre (LIBRARIAN)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/genres/{{genreId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres", "{{genreId}}"]
+            },
+            "description": "LIBRARIAN only. Fails with 400 if any book still references this genre."
+          }
+        },
+        {
+          "name": "Delete genre WITH books (expect 400)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/genres/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["genres", "1"]
+            },
+            "description": "Genre 1 (Science Fiction) has 5 books — demonstrates the referential-integrity guard. Expected: 400 Bad Request."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Books",
+      "item": [
+        {
+          "name": "List books (paginated)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"],
+              "query": [
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            },
+            "description": "Public. Returns `{ data, meta }` where meta includes total, page, limit, totalPages, hasNextPage."
+          }
+        },
+        {
+          "name": "List books by genre",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books?genreId={{genreId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"],
+              "query": [{ "key": "genreId", "value": "{{genreId}}" }]
+            },
+            "description": "Public. Filters books to the given genre. Try genreId=1 (Science Fiction) or genreId=5 (Fantasy)."
+          }
+        },
+        {
+          "name": "Search books by title",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books?search=dune",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"],
+              "query": [{ "key": "search", "value": "dune" }]
+            },
+            "description": "Public. Case-insensitive match on title OR author."
+          }
+        },
+        {
+          "name": "Search books by author + paginate",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books?search=tolkien&page=1&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"],
+              "query": [
+                { "key": "search", "value": "tolkien" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "5" }
+              ]
+            },
+            "description": "Public. Combines author search with pagination."
+          }
+        },
+        {
+          "name": "Get one book",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["books", "{{bookId}}"]
+            },
+            "description": "Public. 404 if the book does not exist."
+          }
+        },
+        {
+          "name": "Create book (LIBRARIAN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/books",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"The Pragmatic Programmer\",\n  \"author\": \"Andrew Hunt\",\n  \"isbn\": \"978-0-13-595705-9\",\n  \"totalCopies\": 3,\n  \"genreId\": {{genreId}}\n}"
+            },
+            "description": "LIBRARIAN only. All fields required except publishedAt. 409 on duplicate ISBN, 400 if the genre does not exist."
+          }
+        },
+        {
+          "name": "Update book (LIBRARIAN)",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["books", "{{bookId}}"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"totalCopies\": 10\n}"
+            },
+            "description": "LIBRARIAN only. All fields optional; ISBN cannot be changed."
+          }
+        },
+        {
+          "name": "Delete book (LIBRARIAN)",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/books/{{bookId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["books", "{{bookId}}"]
+            },
+            "description": "LIBRARIAN only. 400 if reviews still reference the book."
+          }
+        },
+        {
+          "name": "Create book as PATRON (expect 403)",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{patronToken}}", "type": "string" }]
+            },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": {
+              "raw": "{{baseUrl}}/books",
+              "host": ["{{baseUrl}}"],
+              "path": ["books"]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Should Not Exist\",\n  \"author\": \"Nobody\",\n  \"isbn\": \"000-0-000-00000-0\",\n  \"totalCopies\": 1,\n  \"genreId\": {{genreId}}\n}"
+            },
+            "description": "Uses the PATRON token to prove that role-based authorization blocks writes. Expected: 403 Forbidden."
+          }
+        }
+      ]
+    }
+  ]
+}
