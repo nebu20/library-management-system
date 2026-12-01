@@ -29,6 +29,7 @@ model User {
   id        Int      @id @default(autoincrement())
   email     String   @unique
   name      String
+  password  String   // Bcrypt hash — never plaintext, never returned by the API.
   role      Role     @default(PATRON)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -61,6 +62,7 @@ model Book {
   title       String
   author      String
   isbn        String?  @unique
+  totalCopies Int      @default(1) // Total copies the library owns.
   publishedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

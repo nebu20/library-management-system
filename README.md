@@ -154,6 +154,69 @@ ORDER BY g.name, b.title;
 
 ---
 
+## API Reference (Assignment 2)
+
+Base URL: `http://localhost:3000` — full request examples live in `docs/postman_collection.json`.
+
+### Authentication
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a new PATRON (role is forced; password bcrypt-hashed) |
+| POST | `/auth/login` | Public | Returns `{ accessToken, user }` (rate-limited: 5/min) |
+
+### Users
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/users/profile` | Any authenticated user | Own profile via Bearer token |
+
+### Genres
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/genres` | LIBRARIAN | Create (409 on duplicate name) |
+| GET | `/genres` | Public | List all with book counts |
+| GET | `/genres/:id` | Public | Get one (404 if missing) |
+| PATCH | `/genres/:id` | LIBRARIAN | Update |
+| DELETE | `/genres/:id` | LIBRARIAN | Delete (400 if books still reference it) |
+
+### Books
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/books` | LIBRARIAN | Create (409 on duplicate ISBN) |
+| GET | `/books` | Public | List with `genreId`, `search`, `page`, `limit` |
+| GET | `/books/:id` | Public | Get one |
+| PATCH | `/books/:id` | LIBRARIAN | Update |
+| DELETE | `/books/:id` | LIBRARIAN | Delete |
+
+`GET /books` returns:
+
+```json
+{
+  "data": [ /* books with embedded genre */ ],
+  "meta": { "total": 16, "page": 1, "limit": 10, "totalPages": 2, "hasNextPage": true }
+}
+```
+
+Search matches **title or author, case-insensitively**. Pagination defaults: page 1, limit 10, max limit 100.
+
+### Demo accounts
+
+Seeded by `npx prisma db seed` (local demo credentials only):
+
+- Librarian — `librarian@library.local` / `Librarian#123`
+- Patron — `patron@library.local` / `Patron#123`
+
+### Environment variables
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection string |
+| `JWT_SECRET` | Secret for signing/verifying JWTs (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
+| `JWT_EXPIRES_IN` | Token lifetime, default `1h` (optional) |
+
 ## Schema Decisions
 
 ### Why does `Book` reference `Genre` with a foreign key and Prisma relation instead of embedding genre information inside every book record?

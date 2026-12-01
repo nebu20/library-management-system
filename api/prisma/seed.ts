@@ -12,7 +12,8 @@
  * on subsequent runs.
  */
 
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Role } from '@prisma/client';
+import * as bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
 
@@ -39,30 +40,31 @@ const books = [
     title: 'Dune',
     author: 'Frank Herbert',
     isbn: '978-0-441-01359-7',
-    genreName: 'Science Fiction',
+totalCopies: 5,    genreName: 'Science Fiction',
   },
   {
     title: 'Neuromancer',
     author: 'William Gibson',
     isbn: '978-0-441-56956-4',
-    genreName: 'Science Fiction',
+totalCopies: 3,    genreName: 'Science Fiction',
   },
   {
     title: 'The Left Hand of Darkness',
     author: 'Ursula K. Le Guin',
     isbn: '978-0-441-47812-5',
-    genreName: 'Science Fiction',
+totalCopies: 2,    genreName: 'Science Fiction',
   },
   {
     title: 'Foundation',
     author: 'Isaac Asimov',
     isbn: '978-0-553-80371-0',
-    genreName: 'Science Fiction',
+totalCopies: 4,    genreName: 'Science Fiction',
   },
   {
     title: "The Hitchhiker's Guide to the Galaxy",
     author: 'Douglas Adams',
     isbn: '978-0-345-39180-3',
+    totalCopies: 6,
     genreName: 'Science Fiction',
   },
 
@@ -71,25 +73,25 @@ const books = [
     title: 'Crime and Punishment',
     author: 'Fyodor Dostoevsky',
     isbn: '978-0-14-044913-6',
-    genreName: 'Classic Literature',
+totalCopies: 3,    genreName: 'Classic Literature',
   },
   {
     title: 'Pride and Prejudice',
     author: 'Jane Austen',
     isbn: '978-0-14-143951-8',
-    genreName: 'Classic Literature',
+totalCopies: 5,    genreName: 'Classic Literature',
   },
   {
     title: 'Moby-Dick',
     author: 'Herman Melville',
     isbn: '978-0-14-243723-7',
-    genreName: 'Classic Literature',
+totalCopies: 2,    genreName: 'Classic Literature',
   },
   {
     title: 'To Kill a Mockingbird',
     author: 'Harper Lee',
     isbn: '978-0-06-112008-4',
-    genreName: 'Classic Literature',
+totalCopies: 4,    genreName: 'Classic Literature',
   },
 
   // Biography & Memoir (2 books)
@@ -97,13 +99,13 @@ const books = [
     title: 'The Diary of a Young Girl',
     author: 'Anne Frank',
     isbn: '978-0-553-57712-5',
-    genreName: 'Biography & Memoir',
+totalCopies: 3,    genreName: 'Biography & Memoir',
   },
   {
     title: 'Long Walk to Freedom',
     author: 'Nelson Mandela',
     isbn: '978-0-316-54818-3',
-    genreName: 'Biography & Memoir',
+totalCopies: 2,    genreName: 'Biography & Memoir',
   },
 
   // History (2 books)
@@ -111,13 +113,13 @@ const books = [
     title: 'Sapiens: A Brief History of Humankind',
     author: 'Yuval Noah Harari',
     isbn: '978-0-06-231609-7',
-    genreName: 'History',
+totalCopies: 6,    genreName: 'History',
   },
   {
     title: 'The Guns of August',
     author: 'Barbara W. Tuchman',
     isbn: '978-0-345-47609-8',
-    genreName: 'History',
+totalCopies: 1,    genreName: 'History',
   },
 
   // Fantasy (3 books)
@@ -125,18 +127,19 @@ const books = [
     title: 'The Name of the Wind',
     author: 'Patrick Rothfuss',
     isbn: '978-0-756-40407-7',
-    genreName: 'Fantasy',
+totalCopies: 4,    genreName: 'Fantasy',
   },
   {
     title: 'The Fellowship of the Ring',
     author: 'J.R.R. Tolkien',
     isbn: '978-0-547-92822-7',
-    genreName: 'Fantasy',
+totalCopies: 5,    genreName: 'Fantasy',
   },
   {
     title: "The Wizard of Earthsea",
     author: 'Ursula K. Le Guin',
     isbn: '978-0-547-73378-4',
+    totalCopies: 2,
     genreName: 'Fantasy',
   },
 ];
@@ -182,26 +185,68 @@ async function main(): Promise<void> {
       update: {
         title: book.title,
         author: book.author,
+        totalCopies: book.totalCopies,
         genreId,
       },
       create: {
         title: book.title,
         author: book.author,
         isbn: book.isbn,
+        totalCopies: book.totalCopies,
         genreId,
       },
     });
   }
 
+  // 2b. Upsert demo users ----------------------------------------------
+  // A librarian and a patron account so role-based access can be tested.
+  // Passwords are bcrypt-hashed; these are throwaway demo credentials.
+  console.log('   Upserting 2 demo users…');
+
+  const demoUsers = [
+    {
+      email: 'librarian@library.local',
+      name: 'Ada Librarian',
+      role: Role.LIBRARIAN,
+      password: 'Librarian#123',
+    },
+    {
+      email: 'patron@library.local',
+      name: 'Pat Patron',
+      role: Role.PATRON,
+      password: 'Patron#123',
+    },
+  ];
+
+  for (const user of demoUsers) {
+    const passwordHash = await bcrypt.hash(user.password, 10);
+    await prisma.user.upsert({
+      where: { email: user.email },
+      update: {
+        name: user.name,
+        role: user.role,
+        password: passwordHash,
+      },
+      create: {
+        email: user.email,
+        name: user.name,
+        role: user.role,
+        password: passwordHash,
+      },
+    });
+  }
+
   // 3. Summary --------------------------------------------------------------
-  const [genreCount, bookCount] = await Promise.all([
+  const [genreCount, bookCount, userCount] = await Promise.all([
     prisma.genre.count(),
     prisma.book.count(),
+    prisma.user.count(),
   ]);
 
   console.log('✅  Seed complete.');
   console.log(`   Genres in database : ${genreCount}`);
   console.log(`   Books  in database : ${bookCount}`);
+  console.log(`   Users  in database : ${userCount}`);
 }
 
 // ---------------------------------------------------------------------------
