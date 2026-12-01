@@ -8,7 +8,8 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:e2e": "node tests/e2e.mjs",
+    "test:e2e4": "node tests/e2e-assignment4.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

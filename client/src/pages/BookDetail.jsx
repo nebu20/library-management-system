@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { fetchBookById } from '../api.js';
+import { useReadingList } from '../context/ReadingListContext.jsx';
 
 /**
  * Full information page for a single book.
@@ -12,6 +13,9 @@ export default function BookDetail() {
   const [book, setBook] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const { addBook, removeBook, isInList } = useReadingList();
+  const saved = book ? isInList(book.id) : false;
 
   useEffect(() => {
     let cancelled = false;
@@ -131,6 +135,13 @@ export default function BookDetail() {
             </dd>
           </div>
         </dl>
+
+        <button
+          className={`btn ${saved ? 'btn-ghost' : ''}`}
+          onClick={() => (saved ? removeBook(book.id) : addBook(book))}
+        >
+          {saved ? '− Remove from reading list' : '+ Add to reading list'}
+        </button>
       </article>
     </section>
   );

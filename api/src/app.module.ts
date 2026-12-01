@@ -4,6 +4,8 @@ import { GenresModule } from './genres/genres.module';
 import { BooksModule } from './books/books.module';
 import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
+import { SpacesModule } from './spaces/spaces.module';
+import { BookingsModule } from './bookings/bookings.module';
 
 /**
  * Root application module.
@@ -13,6 +15,8 @@ import { UsersModule } from './users/users.module';
  * - BooksModule   → /books CRUD + filtering, search, pagination
  * - AuthModule    → /auth/register, /auth/login, JWT infrastructure
  * - UsersModule   → /users/profile (authenticated)
+ * - SpacesModule  → /spaces (public browsing of bookable spaces)
+ * - BookingsModule→ /bookings (authenticated space reservations)
  */
 @Module({
   imports: [
@@ -21,6 +25,8 @@ import { UsersModule } from './users/users.module';
     BooksModule,
     AuthModule,
     UsersModule,
+    SpacesModule,
+    BookingsModule,
   ],
 })
 export class AppModule {}
