@@ -217,6 +217,72 @@ Seeded by `npx prisma db seed` (local demo credentials only):
 | `JWT_SECRET` | Secret for signing/verifying JWTs (generate with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
 | `JWT_EXPIRES_IN` | Token lifetime, default `1h` (optional) |
 
+---
+
+## Frontend Catalog (Assignment 3)
+
+A patron-facing catalog built with **Vite + React + React Router**, consuming the Assignment 2 backend API.
+
+### Running locally
+
+```bash
+# Terminal 1 — backend on port 4000
+cd api
+PORT=4000 npm run start:dev
+
+# Terminal 2 — frontend
+cd client
+cp .env.example .env
+npm install
+npm run dev                # http://localhost:5173
+```
+
+`client/.env` must contain `VITE_API_URL=http://localhost:4000`. The URL is read in exactly one place — `src/api.js` — never hardcoded elsewhere.
+
+### Features
+
+- Responsive book grid (`BookGrid` + `BookCard`, stable React keys)
+- Book detail page (`/books/:id`) with full information
+- Genre filter fed by `GET /genres`
+- Debounced live search (400 ms, `setTimeout`/`clearTimeout`) matching **title or author** via the backend
+- Loading (skeleton cards), error, and empty states
+- Stretch: sort by title / author (client-side on the current page)
+
+### End-to-end tests
+
+`client/tests/e2e.mjs` drives the real app in headless Chrome (via `puppeteer-core`, using your installed Chrome) against the live backend — 16 checks covering every mandatory and stretch requirement:
+
+```bash
+# backend on :4000 and dev server on :5173 must be running
+npm run test:e2e
+```
+
+### Frontend structure
+
+```
+client/
+├── index.html
+├── .env / .env.example    # VITE_API_URL
+├── vite.config.js
+├── tests/e2e.mjs          # browser E2E suite
+└── src/
+    ├── main.jsx           # <BrowserRouter> wrapper
+    ├── App.jsx            # routes: / and /books/:id
+    ├── api.js             # all backend fetches, single URL source
+    ├── styles.css
+    ├── hooks/useFetch.js
+    ├── pages/
+    │   ├── HomePage.jsx   # owns shared search/genre/sort state
+    │   └── BookDetail.jsx
+    └── components/
+        ├── BookGrid.jsx   # fetch + states + grid
+        ├── BookCard.jsx   # card + navigation
+        ├── SearchBar.jsx  # debounced input
+        ├── GenreFilter.jsx
+        ├── SortControl.jsx
+        └── SkeletonCard.jsx
+```
+
 ## Schema Decisions
 
 ### Why does `Book` reference `Genre` with a foreign key and Prisma relation instead of embedding genre information inside every book record?
