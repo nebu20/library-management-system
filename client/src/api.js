@@ -162,7 +162,38 @@ export async function fetchMyBookings(token) {
   return res.json();
 }
 
-/** GET /users/profile — requires a Bearer token. Returns the safe user. */
+/** POST /borrow-requests — requires a Bearer token. bookIds from localStorage reading list. */
+export async function submitBorrowRequests(token, bookIds) {
+  const res = await fetch(`${API_URL}/borrow-requests`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ bookIds }),
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      await extractErrorMessage(res, 'Failed to submit borrow requests.'),
+    );
+  }
+
+  return res.json();
+}
+
+/** GET /borrow-requests/mine — the patron's own requests. */
+export async function fetchMyBorrowRequests(token) {
+  const res = await fetch(`${API_URL}/borrow-requests/mine`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+    throw new Error(`Failed to load borrow requests (HTTP ${res.status}).`);
+  }
+
+  return res.json();
+}
 export async function fetchProfile(token) {
   const res = await fetch(`${API_URL}/users/profile`, {
     headers: { Authorization: `Bearer ${token}` },

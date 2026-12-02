@@ -20,6 +20,21 @@ enum Role {
   LIBRARIAN // A staff member who can manage books and members.
 }
 
+/// Lifecycle states for a book borrowing request.
+enum BorrowStatus {
+  PENDING   // Submitted by a patron, awaiting librarian review.
+  APPROVED  // Librarian approved; the patron may collect the book.
+  REJECTED  // Librarian rejected; no copy is issued.
+  RETURNED  // The book has been physically returned (on time or late).
+  OVERDUE   // Past the due date and not yet returned.
+}
+
+/// Lifecycle states for a space booking.
+enum BookingStatus {
+  CONFIRMED  // Active booking — blocks the slot for other users.
+  CANCELLED  // Cancelled by patron or librarian — does NOT block the slot.
+}
+
 // ---------------------------------------------------------------------------
 // Models
 // ---------------------------------------------------------------------------
@@ -42,6 +57,9 @@ model User {
 
   // Reverse relation to Booking (one User can make many Bookings).
   bookings Booking[]
+
+  // Reverse relation to BorrowRequest (one User can make many BorrowRequests).
+  borrowRequests BorrowRequest[]
 }
 
 /// A genre (category) that groups related books together.
@@ -83,6 +101,9 @@ model Book {
 
   // Reverse relation to Review (one Book can have many Reviews).
   reviews Review[]
+
+  // Reverse relation to BorrowRequest (one Book can have many BorrowRequests).
+  borrowRequests BorrowRequest[]
 }
 
 /// A reader review left for a specific book by a specific user.
@@ -124,11 +145,12 @@ model Space {
 
 /// A reservation of a Space by a User for a time interval.
 model Booking {
-  id        Int      @id @default(autoincrement())
-  startAt   DateTime // inclusive start of the reservation
-  endAt     DateTime // exclusive end of the reservation
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        Int           @id @default(autoincrement())
+  status    BookingStatus @default(CONFIRMED)
+  startAt   DateTime      // inclusive start of the reservation
+  endAt     DateTime      // exclusive end of the reservation
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 
   userId Int
   user   User @relation(fields: [userId], references: [id])
@@ -139,4 +161,26 @@ model Booking {
   @@index([spaceId, startAt])
   @@index([userId])
   @@map("bookings")
+}
+
+/// A patron's request to borrow one book from the library.
+model BorrowRequest {
+  id         Int          @id @default(autoincrement())
+  status     BorrowStatus @default(PENDING)
+  dueDate    DateTime?    // Set by librarian when APPROVED.
+  returnedAt DateTime?    // Recorded when RETURNED.
+  fineAmount Float        @default(0) // Calculated on late return (> 0 when overdue).
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  userId Int
+  user   User @relation(fields: [userId], references: [id])
+
+  bookId Int
+  book   Book @relation(fields: [bookId], references: [id])
+
+  @@index([userId])
+  @@index([bookId])
+  @@index([status])
+  @@map("borrow_requests")
 }

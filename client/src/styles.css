@@ -451,3 +451,13 @@ body {
   gap: 0.4rem;
   font-size: 0.9rem;
 }
+
+/* ── Assignment 5 additions ───────────────────────────────────────────── */
+
+/* Reading list action bar (submit + clear) */
+.reading-list-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}

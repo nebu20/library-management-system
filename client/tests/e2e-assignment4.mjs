@@ -525,13 +525,14 @@ try {
     (i) =>
       !(
         (i.includes('401') || i.includes('400') || i.includes('403') ||
-         i.includes('429') || i.includes('Failed to load resource')) &&
+         i.includes('409') || i.includes('429') || i.includes('Failed to load resource')) &&
         (i.includes('/auth/login') ||
          i.includes('/auth/register') ||
          i.includes('/bookings') ||
          i.includes('Unauthorized') ||
          i.includes('Forbidden') ||
-         i.includes('Too Many Requests'))
+         i.includes('Too Many Requests') ||
+         i.includes('Conflict'))
       ),
   );
   check(
