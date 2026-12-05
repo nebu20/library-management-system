@@ -7,7 +7,7 @@
  *   node tests/e2e-assignment4.mjs
  */
 import puppeteer from 'puppeteer-core';
-import { cleanupBefore, cleanupAfter } from './db-cleanup.mjs';
+import { cleanupAfter } from './db-cleanup.mjs';
 
 const CHROME =
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -15,6 +15,9 @@ const BASE = 'http://localhost:5173';
 
 const results = [];
 let failures = 0;
+
+// Identifiers of records THIS run creates, for scoped teardown.
+const created = { testUserEmails: [], testBookingIds: [] };
 
 function check(name, condition, detail = '') {
   const pass = Boolean(condition);
@@ -37,9 +40,9 @@ const browser = await puppeteer.launch({
 });
 
 try {
-  // Remove bookings and accounts left by previous runs so this run
-  // starts from a clean, deterministic state.
-  cleanupBefore();
+  // No broad DB cleanup here — the free-slot picker below makes the run
+  // deterministic without wiping pre-existing bookings, and teardown only
+  // removes the records this run creates (see `created` above).
 
   const page = await browser.newPage();
   const consoleIssues = [];
@@ -409,6 +412,24 @@ try {
     success?.includes('Media Lab'),
     `"${success}"`,
   );
+
+  // Capture the exact booking row we just created (by our chosen slot)
+  // so teardown can delete precisely this record.
+  const expectedStart = new Date(
+    `${chosenDate}T${pad(chosenHour)}:00:00`,
+  ).toISOString();
+  const mineNow = await page.evaluate(async () => {
+    const token = localStorage.getItem('lms_token');
+    const res = await fetch('http://localhost:4000/bookings/mine', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.json();
+  });
+  const ourBooking = mineNow.find(
+    (b) => b.spaceId === 3 && b.startAt === expectedStart,
+  );
+  if (ourBooking) created.testBookingIds.push(ourBooking.id);
+
   const bookingItems = await page.$$eval('.booking-list li', (els) => els.length);
   check('Booking: my bookings list refreshed', bookingItems >= 1, `${bookingItems} booking(s)`);
 
@@ -427,6 +448,7 @@ try {
   // ════════════════════════════════════════════════════════════════════════
 
   const regEmail = `student${Date.now()}@test.com`;
+  created.testUserEmails.push(regEmail); // scoped teardown target
   await page.evaluate(() => {
     localStorage.removeItem('lms_token');
     localStorage.removeItem('lms_user');
@@ -550,9 +572,9 @@ try {
 } catch (err) {
   check('Test run completed without crash', false, err.message);
 } finally {
-  // Remove test users and bookings created by this run.
+  // Scoped teardown: delete ONLY the records this run created.
   try {
-    cleanupAfter();
+    cleanupAfter(created);
   } catch (e) {
     console.error('⚠️  cleanup after run failed:', e.message);
   }
