@@ -20,8 +20,19 @@ async function bootstrap(): Promise<void> {
     }),
   );
 
-  // Allow cross-origin requests from any frontend during development.
-  app.enableCors();
+  // CORS configuration.
+  // - In production: allow the deployed Vercel frontend URL (FRONTEND_URL env var).
+  // - In development: always allow http://localhost:5173 (Vite dev server).
+  // - If FRONTEND_URL is not set, fall back to localhost:5173 only.
+  // - Never use unrestricted wildcard '*' when a specific origin is configured.
+  const allowedOrigins = ['http://localhost:5173'];
+  if (process.env.FRONTEND_URL) {
+    allowedOrigins.push(process.env.FRONTEND_URL);
+  }
+  app.enableCors({
+    origin: allowedOrigins,
+    credentials: true,
+  });
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);
