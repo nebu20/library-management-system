@@ -48,6 +48,23 @@ export default function Navbar() {
             </Link>
           </li>
 
+          {isAuthenticated && (
+            <li>
+              <Link to="/my-requests" className="nav-link">
+                My Requests
+              </Link>
+            </li>
+          )}
+
+          {/* Dashboard visible only to librarians */}
+          {isAuthenticated && user?.role === 'LIBRARIAN' && (
+            <li>
+              <Link to="/dashboard" className="nav-link">
+                Dashboard
+              </Link>
+            </li>
+          )}
+
           <li>
             <Link to="/book-spaces" className="nav-link">
               Book a Space

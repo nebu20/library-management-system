@@ -124,6 +124,7 @@ model Review {
   userId Int
   user   User @relation(fields: [userId], references: [id])
 
+  @@unique([userId, bookId])    // one review per user per book
   @@index([bookId])
   @@index([userId])
   @@map("reviews")

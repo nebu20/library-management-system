@@ -209,6 +209,135 @@ export async function fetchProfile(token) {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Librarian admin
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /borrow-requests — LIBRARIAN only.
+ * Returns all requests ordered newest-first, each with:
+ *   { id, status, dueDate, returnedAt, fineAmount, createdAt, updatedAt,
+ *     userId, bookId,
+ *     user: { id, name, email },
+ *     book: { id, title, author, genre: { id, name } } }
+ */
+export async function fetchAllBorrowRequests(token) {
+  const res = await fetch(`${API_URL}/borrow-requests`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, `Failed to load requests (HTTP ${res.status}).`));
+  }
+  return res.json();
+}
+
+/**
+ * PATCH /borrow-requests/:id/status — LIBRARIAN only.
+ * Body: { status: 'APPROVED'|'REJECTED'|'RETURNED'|'OVERDUE', dueDate?: ISO }
+ * dueDate is required when status === 'APPROVED'.
+ */
+export async function updateBorrowStatus(token, id, data) {
+  const res = await fetch(`${API_URL}/borrow-requests/${id}/status`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Failed to update request status.'));
+  }
+  return res.json();
+}
+
+/**
+ * GET /bookings — LIBRARIAN only.
+ * Returns all bookings ordered by startAt asc, each with:
+ *   { id, status, startAt, endAt, createdAt, updatedAt,
+ *     userId, spaceId,
+ *     space: { id, name, capacity },
+ *     user:  { id, name, email } }
+ */
+export async function fetchAllBookings(token) {
+  const res = await fetch(`${API_URL}/bookings`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, `Failed to load bookings (HTTP ${res.status}).`));
+  }
+  return res.json();
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Reviews
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * GET /reviews/book/:bookId — public.
+ * Returns { bookId, avgRating: number|null, total: number,
+ *           reviews: [{ id, rating, comment, createdAt, updatedAt,
+ *                       bookId, userId, user: { id, name } }] }
+ */
+export async function fetchBookReviews(bookId) {
+  const res = await fetch(`${API_URL}/reviews/book/${bookId}`);
+  if (!res.ok) {
+    throw new Error(
+      await extractErrorMessage(res, `Failed to load reviews (HTTP ${res.status}).`),
+    );
+  }
+  return res.json();
+}
+
+/** POST /reviews/:bookId — requires Bearer token. Body: { rating, comment? } */
+export async function createReview(token, bookId, { rating, comment }) {
+  const body = { rating };
+  if (comment !== undefined && comment !== '') body.comment = comment;
+  const res = await fetch(`${API_URL}/reviews/${bookId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Failed to submit review.'));
+  }
+  return res.json();
+}
+
+/** PATCH /reviews/:id — requires Bearer token. Owner only. */
+export async function updateReview(token, reviewId, { rating, comment }) {
+  const body = {};
+  if (rating !== undefined) body.rating = rating;
+  if (comment !== undefined) body.comment = comment;
+  const res = await fetch(`${API_URL}/reviews/${reviewId}`, {
+    method: 'PATCH',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Failed to update review.'));
+  }
+  return res.json();
+}
+
+/** DELETE /reviews/:id — requires Bearer token. Owner or LIBRARIAN. */
+export async function deleteReview(token, reviewId) {
+  const res = await fetch(`${API_URL}/reviews/${reviewId}`, {
+    method: 'DELETE',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, 'Failed to delete review.'));
+  }
+  return res.json(); // { deleted: true, id }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────────────────────────────────────
 

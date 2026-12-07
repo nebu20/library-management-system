@@ -6,8 +6,11 @@ import RegisterPage from './pages/RegisterPage.jsx';
 import ReadingListPage from './pages/ReadingListPage.jsx';
 import SpaceBookingPage from './pages/SpaceBookingPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
+import MyRequestsPage from './pages/MyRequestsPage.jsx';
+import LibrarianDashboardPage from './pages/LibrarianDashboardPage.jsx';
 import Navbar from './components/Navbar.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
+import LibrarianRoute from './components/LibrarianRoute.jsx';
 import { ReadingListProvider } from './context/ReadingListContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 
@@ -42,6 +45,22 @@ export default function App() {
                   <ProtectedRoute>
                     <ProfilePage />
                   </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/my-requests"
+                element={
+                  <ProtectedRoute>
+                    <MyRequestsPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard"
+                element={
+                  <LibrarianRoute>
+                    <LibrarianDashboardPage />
+                  </LibrarianRoute>
                 }
               />
 

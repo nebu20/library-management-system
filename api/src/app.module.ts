@@ -7,6 +7,7 @@ import { UsersModule } from './users/users.module';
 import { SpacesModule } from './spaces/spaces.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { BorrowRequestsModule } from './borrow-requests/borrow-requests.module';
+import { ReviewsModule } from './reviews/reviews.module';
 
 /**
  * Root application module.
@@ -19,6 +20,7 @@ import { BorrowRequestsModule } from './borrow-requests/borrow-requests.module';
  * - SpacesModule  → /spaces (public browsing of bookable spaces)
  * - BookingsModule→ /bookings (authenticated space reservations)
  * - BorrowRequestsModule → /borrow-requests (patron requests + librarian admin)
+ * - ReviewsModule → /reviews (book reviews and star ratings)
  */
 @Module({
   imports: [
@@ -30,6 +32,7 @@ import { BorrowRequestsModule } from './borrow-requests/borrow-requests.module';
     SpacesModule,
     BookingsModule,
     BorrowRequestsModule,
+    ReviewsModule,
   ],
 })
 export class AppModule {}
